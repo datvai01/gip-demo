@@ -3,20 +3,36 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Roche Imaging Intelligence Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: studies
+    description: Study management
+  - name: vendors
+    description: Vendor and CRO management
+  - name: ingestion
+    description: Imaging ingestion pipeline
+  - name: datasets
+    description: FAIR datasets and imaging lakehouse
+  - name: ai-models
+    description: AI Model Factory
+  - name: assistant
+    description: Multimodal Research Assistant
+  - name: audit
+    description: Governance, audit and compliance
+  - name: dashboard
+    description: Executive dashboard metrics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +40,529 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/kpis:
+    get:
+      operationId: getDashboardKpis
+      tags: [dashboard]
+      summary: Get executive KPI metrics
+      responses:
+        "200":
+          description: KPI metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardKpis"
+
+  /dashboard/trends:
+    get:
+      operationId: getDashboardTrends
+      tags: [dashboard]
+      summary: Get trend chart data for the executive dashboard
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTrends"
+
+  /dashboard/alerts:
+    get:
+      operationId: getDashboardAlerts
+      tags: [dashboard]
+      summary: Get executive alerts and risks
+      responses:
+        "200":
+          description: Alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DashboardAlert"
+
+  /studies:
+    get:
+      operationId: listStudies
+      tags: [studies]
+      summary: List all studies
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: therapeuticArea
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Studies list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Study"
+    post:
+      operationId: createStudy
+      tags: [studies]
+      summary: Onboard a new study
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudyBody"
+      responses:
+        "201":
+          description: Study created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Study"
+
+  /studies/{id}:
+    get:
+      operationId: getStudy
+      tags: [studies]
+      summary: Get a study by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Study details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Study"
+
+  /studies/summary:
+    get:
+      operationId: getStudiesSummary
+      tags: [studies]
+      summary: Get studies summary grouped by status and therapeutic area
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudiesSummary"
+
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [vendors]
+      summary: List vendors and CROs
+      responses:
+        "200":
+          description: Vendor list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vendor"
+    post:
+      operationId: createVendor
+      tags: [vendors]
+      summary: Register a new vendor or CRO
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorBody"
+      responses:
+        "201":
+          description: Vendor created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}:
+    get:
+      operationId: getVendor
+      tags: [vendors]
+      summary: Get vendor by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vendor detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+
+  /ingestion/batches:
+    get:
+      operationId: listIngestionBatches
+      tags: [ingestion]
+      summary: List imaging ingestion batches
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: studyId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ingestion batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IngestionBatch"
+    post:
+      operationId: createIngestionBatch
+      tags: [ingestion]
+      summary: Submit a new ingestion batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIngestionBatchBody"
+      responses:
+        "201":
+          description: Batch created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestionBatch"
+
+  /ingestion/batches/{id}:
+    get:
+      operationId: getIngestionBatch
+      tags: [ingestion]
+      summary: Get ingestion batch details and pipeline status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Batch details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestionBatch"
+
+  /ingestion/pipeline-stats:
+    get:
+      operationId: getIngestionPipelineStats
+      tags: [ingestion]
+      summary: Get pipeline processing statistics
+      responses:
+        "200":
+          description: Pipeline stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineStats"
+
+  /ingestion/jobs:
+    get:
+      operationId: listIngestionJobs
+      tags: [ingestion]
+      summary: List recent ingestion job events and logs
+      responses:
+        "200":
+          description: Job events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IngestionJob"
+
+  /datasets:
+    get:
+      operationId: listDatasets
+      tags: [datasets]
+      summary: List curated imaging datasets in the lakehouse
+      parameters:
+        - name: studyId
+          in: query
+          schema:
+            type: string
+        - name: modality
+          in: query
+          schema:
+            type: string
+        - name: diseaseArea
+          in: query
+          schema:
+            type: string
+        - name: fairStatus
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Datasets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dataset"
+
+  /datasets/{id}:
+    get:
+      operationId: getDataset
+      tags: [datasets]
+      summary: Get dataset detail with patient/study 360 view
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dataset detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+
+  /datasets/fair-quality:
+    get:
+      operationId: getDatasetFairQuality
+      tags: [datasets]
+      summary: Get FAIR quality scores and exception summary
+      responses:
+        "200":
+          description: FAIR quality summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FairQualitySummary"
+
+  /ai-models:
+    get:
+      operationId: listAiModels
+      tags: [ai-models]
+      summary: List AI models in the model factory
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: AI models
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiModel"
+
+  /ai-models/{id}:
+    get:
+      operationId: getAiModel
+      tags: [ai-models]
+      summary: Get AI model card details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Model card
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiModel"
+
+  /ai-models/{id}/runs:
+    get:
+      operationId: listAiModelRuns
+      tags: [ai-models]
+      summary: List inference runs for a model
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Model runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModelRun"
+    post:
+      operationId: triggerAiModelRun
+      tags: [ai-models]
+      summary: Trigger a new inference run
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerModelRunBody"
+      responses:
+        "201":
+          description: Run triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRun"
+
+  /ai-models/factory-summary:
+    get:
+      operationId: getAiFactorySummary
+      tags: [ai-models]
+      summary: Get AI factory lifecycle stage summary
+      responses:
+        "200":
+          description: Factory summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiFactorySummary"
+
+  /assistant/chat:
+    post:
+      operationId: sendAssistantMessage
+      tags: [assistant]
+      summary: Send a message to the research assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantMessageBody"
+      responses:
+        "200":
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantResponse"
+
+  /assistant/history:
+    get:
+      operationId: getAssistantHistory
+      tags: [assistant]
+      summary: Get recent assistant conversation history
+      responses:
+        "200":
+          description: Conversation history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssistantMessage"
+
+  /audit/events:
+    get:
+      operationId: listAuditEvents
+      tags: [audit]
+      summary: List audit trail events
+      parameters:
+        - name: entityType
+          in: query
+          schema:
+            type: string
+        - name: userId
+          in: query
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEvent"
+
+  /audit/exceptions:
+    get:
+      operationId: listExceptions
+      tags: [audit]
+      summary: List quality exceptions requiring review
+      responses:
+        "200":
+          description: Exceptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QualityException"
+
+  /audit/compliance-summary:
+    get:
+      operationId: getComplianceSummary
+      tags: [audit]
+      summary: Get compliance and governance summary
+      responses:
+        "200":
+          description: Compliance summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceSummary"
+
+  /audit/users:
+    get:
+      operationId: listUsers
+      tags: [audit]
+      summary: List platform users and roles
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlatformUser"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +573,892 @@ components:
       required:
         - status
 
+    DashboardKpis:
+      type: object
+      properties:
+        studiesOnboarded:
+          type: integer
+        datasetsIngestedThisWeek:
+          type: integer
+        prospectiveIngestionPct:
+          type: number
+        metadataCompletenessPct:
+          type: number
+        aiModelsInValidation:
+          type: integer
+        dataQualityExceptions:
+          type: integer
+        avgTurnaroundHours:
+          type: number
+        studiesOnboardedChange:
+          type: number
+        datasetsChange:
+          type: number
+        prospectiveChange:
+          type: number
+        metadataChange:
+          type: number
+      required:
+        - studiesOnboarded
+        - datasetsIngestedThisWeek
+        - prospectiveIngestionPct
+        - metadataCompletenessPct
+        - aiModelsInValidation
+        - dataQualityExceptions
+        - avgTurnaroundHours
+        - studiesOnboardedChange
+        - datasetsChange
+        - prospectiveChange
+        - metadataChange
+
+    DashboardTrends:
+      type: object
+      properties:
+        ingestionLatency:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+        dataQualityScore:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+        vendorCompliance:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+        studyActivations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+      required:
+        - ingestionLatency
+        - dataQualityScore
+        - vendorCompliance
+        - studyActivations
+
+    TrendPoint:
+      type: object
+      properties:
+        label:
+          type: string
+        value:
+          type: number
+      required:
+        - label
+        - value
+
+    DashboardAlert:
+      type: object
+      properties:
+        id:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        timestamp:
+          type: string
+      required:
+        - id
+        - severity
+        - title
+        - description
+        - category
+        - timestamp
+
+    Study:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        protocolNumber:
+          type: string
+        therapeuticArea:
+          type: string
+        phase:
+          type: string
+        modalities:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [draft, onboarding, active, completed, on-hold]
+        siteCount:
+          type: integer
+        vendorId:
+          type: string
+        vendorName:
+          type: string
+        acquisitionProtocol:
+          type: string
+        metadataStandard:
+          type: string
+        expectedTransferCadence:
+          type: string
+        readinessScore:
+          type: number
+        dicomConformance:
+          type: boolean
+        clinicalIdLinkage:
+          type: boolean
+        metadataComplete:
+          type: boolean
+        fairMapping:
+          type: boolean
+        deidentificationConfirmed:
+          type: boolean
+        startDate:
+          type: string
+        estimatedEndDate:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - protocolNumber
+        - therapeuticArea
+        - phase
+        - modalities
+        - status
+        - siteCount
+        - readinessScore
+        - dicomConformance
+        - clinicalIdLinkage
+        - metadataComplete
+        - fairMapping
+        - deidentificationConfirmed
+        - createdAt
+
+    CreateStudyBody:
+      type: object
+      properties:
+        name:
+          type: string
+        protocolNumber:
+          type: string
+        therapeuticArea:
+          type: string
+        phase:
+          type: string
+        modalities:
+          type: array
+          items:
+            type: string
+        vendorId:
+          type: string
+        siteCount:
+          type: integer
+        acquisitionProtocol:
+          type: string
+        metadataStandard:
+          type: string
+        expectedTransferCadence:
+          type: string
+        startDate:
+          type: string
+        estimatedEndDate:
+          type: string
+      required:
+        - name
+        - protocolNumber
+        - therapeuticArea
+        - phase
+        - modalities
+
+    StudiesSummary:
+      type: object
+      properties:
+        byStatus:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              count:
+                type: integer
+            required:
+              - status
+              - count
+        byTherapeuticArea:
+          type: array
+          items:
+            type: object
+            properties:
+              area:
+                type: string
+              count:
+                type: integer
+            required:
+              - area
+              - count
+        byPhase:
+          type: array
+          items:
+            type: object
+            properties:
+              phase:
+                type: string
+              count:
+                type: integer
+            required:
+              - phase
+              - count
+      required:
+        - byStatus
+        - byTherapeuticArea
+        - byPhase
+
+    Vendor:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [CRO, imaging-vendor, academic-partner, site-network]
+        region:
+          type: string
+        slaScore:
+          type: number
+        complianceScore:
+          type: number
+        dicomConformanceVersion:
+          type: string
+        activeStudies:
+          type: integer
+        status:
+          type: string
+          enum: [active, onboarding, suspended, inactive]
+        contactName:
+          type: string
+        contactEmail:
+          type: string
+        lastAuditDate:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - type
+        - region
+        - slaScore
+        - complianceScore
+        - activeStudies
+        - status
+        - createdAt
+
+    CreateVendorBody:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        region:
+          type: string
+        contactName:
+          type: string
+        contactEmail:
+          type: string
+        dicomConformanceVersion:
+          type: string
+      required:
+        - name
+        - type
+        - region
+
+    IngestionBatch:
+      type: object
+      properties:
+        id:
+          type: string
+        studyId:
+          type: string
+        studyName:
+          type: string
+        vendorId:
+          type: string
+        vendorName:
+          type: string
+        modality:
+          type: string
+        seriesCount:
+          type: integer
+        sizeGb:
+          type: number
+        status:
+          type: string
+          enum: [received, validating, validated, exception, deidentifying, harmonizing, published, routed-for-review]
+        receivedAt:
+          type: string
+        publishedAt:
+          type: string
+        metadataCompletenessScore:
+          type: number
+        dicomValidation:
+          type: string
+          enum: [pass, fail, warning, pending]
+        deidentificationStatus:
+          type: string
+          enum: [complete, in-progress, pending, failed]
+        protocolDeviation:
+          type: boolean
+        exceptions:
+          type: array
+          items:
+            type: string
+        pipelineStage:
+          type: string
+        site:
+          type: string
+      required:
+        - id
+        - studyId
+        - studyName
+        - modality
+        - seriesCount
+        - sizeGb
+        - status
+        - receivedAt
+        - metadataCompletenessScore
+        - dicomValidation
+        - deidentificationStatus
+        - protocolDeviation
+
+    CreateIngestionBatchBody:
+      type: object
+      properties:
+        studyId:
+          type: string
+        vendorId:
+          type: string
+        modality:
+          type: string
+        seriesCount:
+          type: integer
+        sizeGb:
+          type: number
+        site:
+          type: string
+      required:
+        - studyId
+        - modality
+
+    PipelineStats:
+      type: object
+      properties:
+        totalBatches:
+          type: integer
+        received:
+          type: integer
+        validated:
+          type: integer
+        exceptions:
+          type: integer
+        published:
+          type: integer
+        avgProcessingHours:
+          type: number
+        throughputThisWeek:
+          type: integer
+      required:
+        - totalBatches
+        - received
+        - validated
+        - exceptions
+        - published
+        - avgProcessingHours
+        - throughputThisWeek
+
+    IngestionJob:
+      type: object
+      properties:
+        id:
+          type: string
+        batchId:
+          type: string
+        stage:
+          type: string
+        status:
+          type: string
+          enum: [running, complete, failed, queued]
+        message:
+          type: string
+        timestamp:
+          type: string
+        durationSeconds:
+          type: number
+      required:
+        - id
+        - batchId
+        - stage
+        - status
+        - message
+        - timestamp
+
+    Dataset:
+      type: object
+      properties:
+        id:
+          type: string
+        studyId:
+          type: string
+        studyName:
+          type: string
+        subjectId:
+          type: string
+        modality:
+          type: string
+        timepoint:
+          type: string
+        endpointType:
+          type: string
+        diseaseArea:
+          type: string
+        moleculeProgram:
+          type: string
+        fairScore:
+          type: number
+        findable:
+          type: boolean
+        accessible:
+          type: boolean
+        interoperable:
+          type: boolean
+        reusable:
+          type: boolean
+        metadataFields:
+          type: integer
+        missingFields:
+          type: integer
+        linkedClinicalData:
+          type: boolean
+        linkedBiomarker:
+          type: boolean
+        linkedOmics:
+          type: boolean
+        storageLayer:
+          type: string
+          enum: [raw, curated, governed-research]
+        createdAt:
+          type: string
+        site:
+          type: string
+      required:
+        - id
+        - studyId
+        - studyName
+        - modality
+        - fairScore
+        - findable
+        - accessible
+        - interoperable
+        - reusable
+        - metadataFields
+        - missingFields
+        - linkedClinicalData
+        - storageLayer
+        - createdAt
+
+    FairQualitySummary:
+      type: object
+      properties:
+        overallScore:
+          type: number
+        findableScore:
+          type: number
+        accessibleScore:
+          type: number
+        interoperableScore:
+          type: number
+        reusableScore:
+          type: number
+        totalDatasets:
+          type: integer
+        exceptionsCount:
+          type: integer
+        topExceptions:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              count:
+                type: integer
+              severity:
+                type: string
+            required:
+              - field
+              - count
+              - severity
+      required:
+        - overallScore
+        - findableScore
+        - accessibleScore
+        - interoperableScore
+        - reusableScore
+        - totalDatasets
+        - exceptionsCount
+        - topExceptions
+
+    AiModel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        useCase:
+          type: string
+        description:
+          type: string
+        stage:
+          type: string
+          enum: [data-prep, annotation, training, validation, approval, deployment, monitoring]
+        regulatoryStatus:
+          type: string
+          enum: [not-submitted, in-review, approved, not-for-clinical-use]
+        validationStatus:
+          type: string
+          enum: [not-started, in-progress, complete, failed]
+        trainingDatasetSummary:
+          type: string
+        architectureType:
+          type: string
+        modality:
+          type: string
+        deploymentTarget:
+          type: string
+        modelPurpose:
+          type: string
+        performanceMetrics:
+          type: object
+          properties:
+            diceScore:
+              type: number
+            sensitivity:
+              type: number
+            specificity:
+              type: number
+            auc:
+              type: number
+          required:
+            - diceScore
+            - sensitivity
+            - specificity
+            - auc
+        monaiPipeline:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - name
+        - version
+        - useCase
+        - description
+        - stage
+        - regulatoryStatus
+        - validationStatus
+        - modality
+        - modelPurpose
+        - createdAt
+
+    TriggerModelRunBody:
+      type: object
+      properties:
+        datasetId:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+      required:
+        - datasetId
+
+    ModelRun:
+      type: object
+      properties:
+        id:
+          type: string
+        modelId:
+          type: string
+        datasetId:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, complete, failed]
+        startedAt:
+          type: string
+        completedAt:
+          type: string
+        durationSeconds:
+          type: number
+        outputSummary:
+          type: string
+        requiresHumanReview:
+          type: boolean
+        humanReviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+      required:
+        - id
+        - modelId
+        - datasetId
+        - status
+        - startedAt
+        - requiresHumanReview
+
+    AiFactorySummary:
+      type: object
+      properties:
+        byStage:
+          type: array
+          items:
+            type: object
+            properties:
+              stage:
+                type: string
+              count:
+                type: integer
+            required:
+              - stage
+              - count
+        totalModels:
+          type: integer
+        totalRuns:
+          type: integer
+        pendingHumanReview:
+          type: integer
+      required:
+        - byStage
+        - totalModels
+        - totalRuns
+        - pendingHumanReview
+
+    AssistantMessageBody:
+      type: object
+      properties:
+        message:
+          type: string
+        context:
+          type: string
+      required:
+        - message
+
+    AssistantResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        message:
+          type: string
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              value:
+                type: string
+              studyId:
+                type: string
+            required:
+              - field
+              - value
+        confidence:
+          type: number
+        disclaimer:
+          type: string
+        timestamp:
+          type: string
+      required:
+        - id
+        - message
+        - sources
+        - confidence
+        - disclaimer
+        - timestamp
+
+    AssistantMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        timestamp:
+          type: string
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              value:
+                type: string
+            required:
+              - field
+              - value
+      required:
+        - id
+        - role
+        - content
+        - timestamp
+
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        entityName:
+          type: string
+        action:
+          type: string
+        userId:
+          type: string
+        userName:
+          type: string
+        userRole:
+          type: string
+        details:
+          type: string
+        timestamp:
+          type: string
+        ipAddress:
+          type: string
+      required:
+        - id
+        - entityType
+        - entityId
+        - action
+        - userId
+        - userName
+        - userRole
+        - timestamp
+
+    QualityException:
+      type: object
+      properties:
+        id:
+          type: string
+        batchId:
+          type: string
+        studyId:
+          type: string
+        studyName:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        category:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [open, in-review, resolved, waived]
+        assignedTo:
+          type: string
+        createdAt:
+          type: string
+        resolvedAt:
+          type: string
+      required:
+        - id
+        - studyId
+        - studyName
+        - severity
+        - category
+        - description
+        - status
+        - createdAt
+
+    ComplianceSummary:
+      type: object
+      properties:
+        overallComplianceScore:
+          type: number
+        gxpReadiness:
+          type: string
+          enum: [not-ready, in-progress, ready, validated]
+        openExceptions:
+          type: integer
+        closedExceptions:
+          type: integer
+        modelGovernanceScore:
+          type: number
+        auditTrailComplete:
+          type: boolean
+        rbacCoverage:
+          type: number
+        lastReviewDate:
+          type: string
+      required:
+        - overallComplianceScore
+        - gxpReadiness
+        - openExceptions
+        - closedExceptions
+        - modelGovernanceScore
+        - auditTrailComplete
+        - rbacCoverage
+        - lastReviewDate
+
+    PlatformUser:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [imaging-scientist, clinical-data-manager, study-lead, ai-engineer, vendor-ops, regulatory-reviewer, platform-admin]
+        department:
+          type: string
+        studyAccess:
+          type: array
+          items:
+            type: string
+        lastActive:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, pending]
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - email
+        - role
+        - status
+        - createdAt

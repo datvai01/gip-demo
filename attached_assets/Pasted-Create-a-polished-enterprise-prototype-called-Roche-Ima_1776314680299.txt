@@ -1,0 +1,264 @@
+Create a polished enterprise prototype called “Roche Imaging Intelligence Platform”.
+
+Goal:
+Design a clickable web prototype and lightweight technical proof-of-concept for a Roche-owned clinical imaging platform that solves these business problems:
+1. Imaging data is fragmented across CROs, academic partners, sites, and vendors.
+2. Imaging is often ingested retrospectively instead of prospectively.
+3. Metadata is inconsistent and not FAIR-aligned.
+4. Imaging cannot be easily linked with clinical, biomarker, and study data.
+5. AI algorithm development is fragmented and hard to operationalize in a regulated environment.
+
+Build the prototype as if it will be used in a Roche RFP demonstration.
+
+Primary technical approach:
+- Use NVIDIA MONAI / MONAI Deploy as the imaging AI and workflow backbone.
+- Use MONAI-style medical imaging pipeline patterns for DICOM ingestion, preprocessing, validation, inference orchestration, and packaging.
+- Support interoperability patterns for DICOM, HL7, and FHIR.
+- Add an optional multimodal assistant powered by MedGemma for medical image + text reasoning over non-production sample data.
+- Clearly mark MedGemma features as “research assist / prototype only” and not for clinical decision-making without validation.
+
+Prototype objectives:
+The prototype should demonstrate how Roche can move from fragmented retrospective imaging operations to a governed, prospective, AI-enabled imaging ecosystem.
+
+The platform should include these 8 modules:
+
+1. Executive Command Center
+- Hero banner: “From Retrospective Imaging to Real-Time Clinical Intelligence”
+- KPI tiles:
+  - Studies onboarded
+  - Imaging datasets ingested this week
+  - % prospective ingestion
+  - % metadata completeness
+  - AI models in validation
+  - Data quality exceptions
+  - Turnaround time from acquisition to Roche availability
+- Trend charts for:
+  - ingestion latency
+  - data quality score
+  - vendor compliance
+  - study activation status
+- Executive summary panel showing key risks, operational bottlenecks, and opportunities
+
+2. Study Onboarding & Vendor Governance
+- Workflow for onboarding a new study, CRO, imaging vendor, or academic partner
+- Capture:
+  - study name
+  - therapeutic area
+  - modality (CT, MRI, PET, Ultrasound, X-ray)
+  - vendor details
+  - site list
+  - acquisition protocol version
+  - metadata standard requirements
+  - expected transfer cadence
+- Add a compliance checklist:
+  - DICOM conformance
+  - clinical ID linkage readiness
+  - metadata completeness
+  - FAIR mapping
+  - de-identification confirmation
+- Show vendor SLA and study readiness score
+
+3. Prospective Imaging Ingestion Hub
+- Build a visual ingestion pipeline screen
+- Show incoming imaging data from sites, PACS, CROs, and partner systems
+- Include stages:
+  - secure upload / API intake
+  - DICOM validation
+  - de-identification
+  - metadata harmonization
+  - protocol compliance checks
+  - storage in imaging lakehouse
+  - linkage to clinical / biomarker identifiers
+- Add status badges:
+  - received
+  - validated
+  - exception
+  - routed for review
+  - published
+- Show how MONAI-based workflows orchestrate preprocessing and AI pipeline triggering
+- Include an event-driven processing view with job logs
+
+4. FAIR Data Standardization Layer
+- Create a screen showing how the platform transforms raw imaging data into FAIR-compliant assets
+- Include:
+  - DICOM metadata normalization
+  - controlled vocabularies
+  - ontology mapping
+  - CDISC-aligned metadata concepts
+  - patient / subject linkage
+  - reusable study package creation
+- Add a “before vs after standardization” comparison panel
+- Add a data quality score with exception explanations
+
+5. Unified Imaging Lakehouse
+- Create a conceptual storage and search experience
+- Separate layers:
+  - raw DICOM object store
+  - curated metadata store
+  - linked multimodal patient/study view
+  - governed research access layer
+- Include search filters:
+  - study
+  - molecule program
+  - disease area
+  - modality
+  - site
+  - timepoint
+  - endpoint type
+- Show a 360-degree patient/study record linking imaging with:
+  - clinical data
+  - biomarker data
+  - omics
+  - investigator/site details
+
+6. AI Model Factory
+- Create an “AI Factory” module with MONAI as the core medical imaging model workflow layer
+- Include lifecycle states:
+  - data prep
+  - annotation support
+  - training
+  - validation
+  - approval
+  - deployment
+  - monitoring
+- Example AI use cases:
+  - lesion segmentation
+  - tumor burden quantification
+  - image quality assessment
+  - protocol deviation detection
+  - automated endpoint extraction
+- Show packaging and deployment pattern inspired by MONAI Deploy concepts
+- Include model cards with:
+  - model purpose
+  - training dataset summary
+  - validation status
+  - regulatory status
+  - deployment target
+- Add a note that models require scientific, clinical, and regulatory validation before any production use
+
+7. Multimodal Research Assistant
+- Add an optional MedGemma-powered prototype assistant for non-clinical demo use
+- Assistant can answer questions over:
+  - sample radiology images
+  - structured metadata
+  - study documents
+  - imaging QC findings
+- Example prompts:
+  - “Summarize image quality issues in Study RO-204”
+  - “What metadata fields are missing for this MRI batch?”
+  - “Compare lesion progression patterns across these mock cases”
+  - “Generate a draft imaging review summary for a study scientist”
+- Include a visible disclaimer:
+  - “Prototype research assistant only. Not for diagnosis, treatment, or regulated clinical decision-making.”
+- The assistant should use retrieval over mock study metadata and produce traceable answers with cited source fields
+
+8. Governance, Audit & Compliance
+- Build a trust and governance screen
+- Include:
+  - audit trail
+  - lineage visualization
+  - user role-based access
+  - study-level permissions
+  - model version history
+  - exception management queue
+  - quality dashboards
+  - GxP / validation placeholders
+- Add personas:
+  - Roche Imaging Scientist
+  - Clinical Data Manager
+  - Study Lead
+  - AI Engineer
+  - Vendor Operations Lead
+  - Regulatory Reviewer
+
+Design requirements:
+- Enterprise-grade, premium consulting style
+- Clean biotech / pharma visual language
+- White, slate, blue, and subtle Roche-inspired red accents
+- Strong dashboard and workflow UX
+- Make it feel like a future-state Roche platform, not a generic admin app
+- Prioritize clarity, trust, auditability, and executive storytelling
+
+Technical prototype requirements:
+- Front end: React / Next.js
+- Use mock APIs and sample JSON data
+- Include a simple architecture page
+- Simulate these backend services:
+  - ingestion service
+  - metadata validation service
+  - MONAI inference orchestration service
+  - multimodal assistant service
+  - audit/logging service
+- Provide sample data models for:
+  - studies
+  - sites
+  - vendors
+  - image series
+  - metadata QC
+  - AI models
+  - algorithm runs
+  - users / roles
+- Include fake but realistic sample studies and imaging batches
+- Do not use any real Roche confidential data
+- Add a disclaimer in footer: “Illustrative prototype for solution demonstration only.”
+
+Architecture page requirements:
+Draw a clear solution architecture with these layers:
+1. Data sources: sites, CROs, imaging vendors, PACS, academic partners
+2. Ingestion & interoperability: API gateway, DICOM adapters, FHIR/HL7 connectors
+3. Processing & standardization: de-identification, metadata harmonization, FAIR transformation, validation
+4. Storage: imaging object store + metadata lakehouse + multimodal linkage layer
+5. AI layer: MONAI pipelines, model packaging, inference service, monitoring
+6. Assistant layer: optional MedGemma research assistant over curated demo data
+7. Consumption layer: dashboards, study workbench, scientist portal, regulatory reporting
+8. Governance layer: audit, lineage, RBAC, quality SLAs, model governance
+
+User flows to implement:
+- Onboard a new imaging study
+- Ingest a new DICOM batch from a CRO
+- Detect metadata quality issues and route exceptions
+- Publish a curated imaging dataset for study scientists
+- Run an AI inference job on a sample image set
+- Ask the research assistant a question about a mock study
+- View audit trail for a model output
+
+Output expected from you:
+1. A working prototype UI with navigation and seeded mock data
+2. Architecture diagram page
+3. Sample data schema
+4. Demo script for an executive walkthrough
+5. README describing where MONAI is used, where MedGemma is used, and what is only simulated
+6. Clear labels showing which capabilities are “prototype”, “production-ready pattern”, or “future-state”
+
+Important guardrails:
+- This is not a diagnostic device.
+- Do not claim regulatory approval.
+- Do not present MedGemma or any foundation model as production clinical decision support without validation.
+- Do not use real patient data.
+- Make all sample data synthetic.
+- Include explainability, provenance, and human review steps in all AI workflows.
+
+Nice-to-have:
+- Add a “Business Value” page quantifying mock outcomes:
+  - faster access to imaging data
+  - reduced retrospective processing effort
+  - better metadata quality
+  - improved cross-study reuse
+  - acceleration of AI endpoint development
+- Add a “Roadmap” page with phases:
+  - Foundation
+  - Scale
+  - Industrialize
+
+Name the navigation sections:
+Overview
+Study Onboarding
+Ingestion Hub
+FAIR Standardization
+Imaging Lakehouse
+AI Factory
+Research Assistant
+Governance
+Architecture
+Business Value
+Roadmap
