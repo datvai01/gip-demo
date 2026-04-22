@@ -10,8 +10,6 @@ import {
   MessageSquare,
   ShieldCheck,
   Network,
-  TrendingUp,
-  Map as MapIcon,
   Radio,
   BookOpen,
   Activity,
@@ -51,11 +49,6 @@ const navigation = [
   { section: "Operations", items: [
     { name: "Observability", href: "/observability", icon: Activity },
     { name: "Governance & Audit", href: "/governance", icon: ShieldCheck },
-  ]},
-  { section: "Strategic", items: [
-    { name: "Architecture", href: "/architecture", icon: Network },
-    { name: "Business Value", href: "/business-value", icon: TrendingUp },
-    { name: "Roadmap", href: "/roadmap", icon: MapIcon },
   ]},
 ];
 
