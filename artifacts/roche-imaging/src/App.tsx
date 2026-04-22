@@ -15,6 +15,14 @@ import Governance from "@/pages/governance";
 import Architecture from "@/pages/architecture";
 import BusinessValue from "@/pages/business-value";
 import Roadmap from "@/pages/roadmap";
+import Streaming from "@/pages/streaming";
+import Catalog from "@/pages/catalog";
+import Observability from "@/pages/observability";
+import ControlTower from "@/pages/control-tower";
+import Agentic from "@/pages/agentic";
+import QualityChecks from "@/pages/quality-checks";
+import Dashboards from "@/pages/dashboards";
+import Viewer from "@/pages/viewer";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,11 +40,19 @@ function Router() {
         <Route path="/" component={Overview} />
         <Route path="/onboarding" component={Onboarding} />
         <Route path="/ingestion" component={Ingestion} />
+        <Route path="/streaming" component={Streaming} />
         <Route path="/fair" component={Fair} />
+        <Route path="/quality-checks" component={QualityChecks} />
         <Route path="/lakehouse" component={Lakehouse} />
+        <Route path="/viewer" component={Viewer} />
+        <Route path="/catalog" component={Catalog} />
         <Route path="/ai-factory" component={AiFactory} />
+        <Route path="/agentic" component={Agentic} />
         <Route path="/assistant" component={Assistant} />
+        <Route path="/dashboards" component={Dashboards} />
         <Route path="/governance" component={Governance} />
+        <Route path="/observability" component={Observability} />
+        <Route path="/control-tower" component={ControlTower} />
         <Route path="/architecture" component={Architecture} />
         <Route path="/business-value" component={BusinessValue} />
         <Route path="/roadmap" component={Roadmap} />

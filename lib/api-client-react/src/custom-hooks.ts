@@ -26,3 +26,141 @@ export function useListAllAiRuns() {
     staleTime: 30_000,
   });
 }
+
+// ── Streaming ───────────────────────────────────────────────────────────────
+export function useStreamingSummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["streaming-summary"],
+    queryFn: () => customFetch("/api/streaming/summary"),
+    staleTime: 15_000,
+  });
+}
+export function useStreamingTopics() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["streaming-topics"],
+    queryFn: () => customFetch("/api/streaming/topics"),
+    staleTime: 15_000,
+  });
+}
+export function useStreamingThroughput() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["streaming-throughput"],
+    queryFn: () => customFetch("/api/streaming/throughput"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Catalog ─────────────────────────────────────────────────────────────────
+export function useCatalogSummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["catalog-summary"],
+    queryFn: () => customFetch("/api/catalog/summary"),
+    staleTime: 30_000,
+  });
+}
+export function useCatalogAssets() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["catalog-assets"],
+    queryFn: () => customFetch("/api/catalog/assets"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Observability ────────────────────────────────────────────────────────────
+export function useObservabilitySummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["observability-summary"],
+    queryFn: () => customFetch("/api/observability/summary"),
+    staleTime: 30_000,
+  });
+}
+export function useObservabilityTraces() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["observability-traces"],
+    queryFn: () => customFetch("/api/observability/traces"),
+    staleTime: 30_000,
+  });
+}
+export function useObservabilityServices() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["observability-services"],
+    queryFn: () => customFetch("/api/observability/services"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Control Tower ─────────────────────────────────────────────────────────
+export function useControlTowerSummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["control-tower-summary"],
+    queryFn: () => customFetch("/api/control-tower/summary"),
+    staleTime: 30_000,
+  });
+}
+export function useControlTowerStudies() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["control-tower-studies"],
+    queryFn: () => customFetch("/api/control-tower/studies"),
+    staleTime: 30_000,
+  });
+}
+export function useControlTowerModality() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["control-tower-modality"],
+    queryFn: () => customFetch("/api/control-tower/modality-distribution"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Agentic ──────────────────────────────────────────────────────────────────
+export function useAgenticSummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["agentic-summary"],
+    queryFn: () => customFetch("/api/agentic/summary"),
+    staleTime: 30_000,
+  });
+}
+export function useAgenticWorkflows() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["agentic-workflows"],
+    queryFn: () => customFetch("/api/agentic/workflows"),
+    staleTime: 30_000,
+  });
+}
+export function useAgenticExecutions() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["agentic-executions"],
+    queryFn: () => customFetch("/api/agentic/executions"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Quality Checks ───────────────────────────────────────────────────────────
+export function useQualityChecksSummary() {
+  return useQuery<Record<string, unknown>>({
+    queryKey: ["quality-checks-summary"],
+    queryFn: () => customFetch("/api/quality-checks/summary"),
+    staleTime: 30_000,
+  });
+}
+export function useQualityChecksBatches() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["quality-checks-batches"],
+    queryFn: () => customFetch("/api/quality-checks/batches"),
+    staleTime: 30_000,
+  });
+}
+export function useQualityChecksFlagged() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["quality-checks-flagged"],
+    queryFn: () => customFetch("/api/quality-checks/flagged"),
+    staleTime: 30_000,
+  });
+}
+export function useQualityChecksTypes() {
+  return useQuery<Record<string, unknown>[]>({
+    queryKey: ["quality-checks-types"],
+    queryFn: () => customFetch("/api/quality-checks/check-types"),
+    staleTime: 30_000,
+  });
+}

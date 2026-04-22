@@ -8,6 +8,12 @@ import datasetsRouter from "./datasets";
 import aiModelsRouter from "./ai-models";
 import assistantRouter from "./assistant";
 import auditRouter from "./audit";
+import streamingRouter from "./streaming";
+import catalogRouter from "./catalog";
+import observabilityRouter from "./observability";
+import controlTowerRouter from "./control-tower";
+import agenticRouter from "./agentic";
+import qualityChecksRouter from "./quality-checks";
 
 const router: IRouter = Router();
 
@@ -20,5 +26,11 @@ router.use(datasetsRouter);
 router.use(aiModelsRouter);
 router.use(assistantRouter);
 router.use(auditRouter);
+router.use(streamingRouter);
+router.use(catalogRouter);
+router.use(observabilityRouter);
+router.use(controlTowerRouter);
+router.use(agenticRouter);
+router.use(qualityChecksRouter);
 
 export default router;
