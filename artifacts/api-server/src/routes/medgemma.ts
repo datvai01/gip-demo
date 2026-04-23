@@ -3,6 +3,67 @@ import { ai } from "@workspace/integrations-gemini-ai";
 
 const router: IRouter = Router();
 
+// ─── Security: URL allowlist ──────────────────────────────────────────────────
+// Only specific Wikimedia domains are permitted for image fetching.
+// This prevents SSRF by blocking arbitrary URLs, private IPs, and other hosts.
+const ALLOWED_HOSTS = new Set([
+  "commons.wikimedia.org",
+  "upload.wikimedia.org",
+]);
+
+const FETCH_TIMEOUT_MS = 15_000;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function validateImageUrl(raw: unknown): { valid: true; url: URL } | { valid: false; reason: string } {
+  if (!raw || typeof raw !== "string") {
+    return { valid: false, reason: "url must be a non-empty string" };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { valid: false, reason: "url is not a valid URL" };
+  }
+  if (parsed.protocol !== "https:") {
+    return { valid: false, reason: "only https:// URLs are permitted" };
+  }
+  if (!ALLOWED_HOSTS.has(parsed.hostname)) {
+    return { valid: false, reason: `hostname '${parsed.hostname}' is not on the allowlist` };
+  }
+  return { valid: true, url: parsed };
+}
+
+async function fetchImage(url: URL): Promise<{ ok: false; status: number } | { ok: true; mimeType: string; base64: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; RocheIIP/1.0 MedGemma Research Prototype) AppleWebKit/537.36",
+        Accept: "image/png,image/jpeg,image/webp,image/*;q=0.9",
+        "Accept-Language": "en-US,en;q=0.5",
+        Referer: "https://roche.com/",
+      },
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+
+    const ct = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+    if (!ct.startsWith("image/")) return { ok: false, status: 415 };
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > MAX_IMAGE_BYTES) return { ok: false, status: 413 };
+
+    return { ok: true, mimeType: ct, base64: buf.toString("base64") };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ─── System prompt ─────────────────────────────────────────────────────────────
+
 const CLINICAL_SYSTEM_PROMPT = `You are MedGemma, Google's specialized medical AI model built on the Gemini foundation. You are analyzing medical images for the Roche Imaging Intelligence Platform (IIP) — a research prototype.
 
 When analyzing a medical image:
@@ -18,70 +79,50 @@ When analyzing a medical image:
 3. Be thorough but concise. Use clear medical language appropriate for a clinical research setting.
 4. If the image quality is limited or the image is not a genuine medical image, note this professionally and still attempt to describe what is visible.`;
 
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
 router.get("/medgemma/proxy-image", async (req, res): Promise<void> => {
-  const { url } = req.query;
-  if (!url || typeof url !== "string") {
-    res.status(400).json({ error: "url query param required" });
+  const check = validateImageUrl(req.query.url);
+  if (!check.valid) {
+    res.status(400).json({ error: check.reason });
     return;
   }
-  try {
-    const upstream = await fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; RocheIIP/1.0 MedGemma Research Prototype) AppleWebKit/537.36",
-        "Accept": "image/png,image/jpeg,image/webp,image/*;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.5",
-        "Referer": "https://roche.com/",
-      },
-    });
-    if (!upstream.ok) {
-      res.status(502).send(`Upstream returned ${upstream.status}`);
-      return;
-    }
-    const ct = upstream.headers.get("content-type") || "image/jpeg";
-    res.setHeader("Content-Type", ct);
-    res.setHeader("Cache-Control", "public, max-age=86400");
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    res.send(buf);
-  } catch {
-    res.status(502).send("Proxy error");
+
+  const result = await fetchImage(check.url);
+  if (!result.ok) {
+    res.status(502).send(`Upstream returned ${result.status}`);
+    return;
   }
+
+  const imageBuffer = Buffer.from(result.base64, "base64");
+  res.setHeader("Content-Type", result.mimeType);
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.send(imageBuffer);
 });
 
 router.post("/medgemma/analyze", async (req, res): Promise<void> => {
   const { imageUrl, modality, clinicalContext, studyContext } = req.body;
 
-  if (!imageUrl) {
-    res.status(400).json({ error: "imageUrl is required" });
+  const check = validateImageUrl(imageUrl);
+  if (!check.valid) {
+    res.status(400).json({ error: `imageUrl invalid: ${check.reason}` });
     return;
   }
 
-  // Set SSE headers
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("Access-Control-Allow-Origin", "*");
 
   try {
-    // Fetch the image and convert to base64
-    const imageResponse = await fetch(imageUrl, {
-      headers: { "User-Agent": "RocheIIP/1.0 MedGemma-Demo" },
-    });
-
-    if (!imageResponse.ok) {
+    const imageResult = await fetchImage(check.url);
+    if (!imageResult.ok) {
       res.write(`data: ${JSON.stringify({ error: "Failed to fetch image" })}\n\n`);
       res.end();
       return;
     }
 
-    const contentType = imageResponse.headers.get("content-type") || "image/jpeg";
-    const mimeType = contentType.split(";")[0].trim();
-    const arrayBuffer = await imageResponse.arrayBuffer();
-    const base64Data = Buffer.from(arrayBuffer).toString("base64");
-
-    // Build the prompt
     const userPrompt = `Please analyze this ${modality || "medical"} image from the Roche Imaging Intelligence Platform.
 
 Study context: ${studyContext || "Roche IIP Research Dataset"}
@@ -90,7 +131,6 @@ ${clinicalContext ? `Clinical question: ${clinicalContext}` : ""}
 
 Provide a structured analysis as per your instructions.`;
 
-    // Stream from Gemini
     const stream = await ai.models.generateContentStream({
       model: "gemini-2.5-flash",
       contents: [
@@ -99,8 +139,8 @@ Provide a structured analysis as per your instructions.`;
           parts: [
             {
               inlineData: {
-                mimeType: mimeType as "image/jpeg" | "image/png" | "image/webp",
-                data: base64Data,
+                mimeType: imageResult.mimeType as "image/jpeg" | "image/png" | "image/webp",
+                data: imageResult.base64,
               },
             },
             { text: userPrompt },

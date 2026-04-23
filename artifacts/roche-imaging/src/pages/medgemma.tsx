@@ -234,7 +234,7 @@ export default function MedGemma() {
           <div className="flex flex-wrap gap-6 items-center">
             <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5"><Info className="w-3.5 h-3.5 text-[#003DA5]" />How this works</p>
             {[
-              { step: "1", label: "Select a sample image", detail: "5 real medical images from platform studies" },
+              { step: "1", label: "Select a sample image", detail: "4 real medical images from platform studies" },
               { step: "2", label: "Ask a clinical question", detail: "Or use the pre-filled suggestion" },
               { step: "3", label: "MedGemma analyzes live", detail: "Image sent to Google's Gemini Vision API" },
               { step: "4", label: "Structured report streams in", detail: "Findings · Impression · Caveats" },
