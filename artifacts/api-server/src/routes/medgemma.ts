@@ -50,6 +50,16 @@ async function fetchImage(url: URL): Promise<{ ok: false; status: number } | { o
     });
     if (!res.ok) return { ok: false, status: res.status };
 
+    // Validate resolved URL after redirects to prevent open-redirect SSRF
+    try {
+      const resolved = new URL(res.url);
+      if (resolved.protocol !== "https:" || !ALLOWED_HOSTS.has(resolved.hostname)) {
+        return { ok: false, status: 403 };
+      }
+    } catch {
+      return { ok: false, status: 502 };
+    }
+
     const ct = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
     if (!ct.startsWith("image/")) return { ok: false, status: 415 };
 
