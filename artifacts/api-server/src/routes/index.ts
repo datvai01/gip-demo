@@ -14,6 +14,7 @@ import observabilityRouter from "./observability";
 import controlTowerRouter from "./control-tower";
 import agenticRouter from "./agentic";
 import qualityChecksRouter from "./quality-checks";
+import medgemmaRouter from "./medgemma";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(observabilityRouter);
 router.use(controlTowerRouter);
 router.use(agenticRouter);
 router.use(qualityChecksRouter);
+router.use(medgemmaRouter);
 
 export default router;

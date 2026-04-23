@@ -23,6 +23,7 @@ import Agentic from "@/pages/agentic";
 import QualityChecks from "@/pages/quality-checks";
 import Dashboards from "@/pages/dashboards";
 import Viewer from "@/pages/viewer";
+import MedGemma from "@/pages/medgemma";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,6 +49,7 @@ function Router() {
         <Route path="/catalog" component={Catalog} />
         <Route path="/ai-factory" component={AiFactory} />
         <Route path="/agentic" component={Agentic} />
+        <Route path="/medgemma" component={MedGemma} />
         <Route path="/assistant" component={Assistant} />
         <Route path="/dashboards" component={Dashboards} />
         <Route path="/governance" component={Governance} />

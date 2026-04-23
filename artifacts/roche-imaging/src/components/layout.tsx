@@ -7,6 +7,7 @@ import {
   Scale,
   Database,
   BrainCircuit,
+  Zap,
   MessageSquare,
   ShieldCheck,
   Network,
@@ -43,6 +44,7 @@ const navigation = [
   ]},
   { section: "AI & Automation", items: [
     { name: "AI Factory", href: "/ai-factory", icon: BrainCircuit },
+    { name: "MedGemma Live Analysis", href: "/medgemma", icon: Zap },
     { name: "Agentic Workflows", href: "/agentic", icon: Cpu },
     { name: "Research Assistant", href: "/assistant", icon: MessageSquare },
   ]},
