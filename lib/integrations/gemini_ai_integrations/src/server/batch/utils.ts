@@ -1,33 +1,6 @@
 import pLimit from "p-limit";
 import pRetry from "p-retry";
 
-/**
- * Batch Processing Utilities
- *
- * This module provides a generic batch processing function with built-in
- * rate limiting and automatic retries. Use it for any task that requires
- * processing multiple items through an LLM or external API.
- *
- * USAGE:
- * ```typescript
- * import { batchProcess, isRateLimitError } from "./replit_integrations/batch";
- *
- * const results = await batchProcess(
- *   artworks,
- *   async (artwork) => {
- *     // Your custom LLM logic here
- *     const response = await openai.chat.completions.create({
- *       model: "gpt-5.1",
- *       messages: [{ role: "user", content: `Categorize: ${artwork.name}` }],
- *       response_format: { type: "json_object" },
- *     });
- *     return JSON.parse(response.choices[0]?.message?.content || "{}");
- *   },
- *   { concurrency: 2, retries: 5 }
- * );
- * ```
- */
-
 export interface BatchOptions {
   /** Max concurrent requests (default: 2) */
   concurrency?: number;

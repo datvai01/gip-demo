@@ -72,7 +72,11 @@ const SAMPLES = [
   },
 ];
 
-// ─── Markdown-ish renderer ────────────────────────────────────────────────────
+function parseBold(text: string) {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, i) =>
+    i % 2 === 1 ? <strong key={i}>{part}</strong> : part
+  );
+}
 
 function RenderReport({ text }: { text: string }) {
   const lines = text.split("\n");
@@ -81,7 +85,6 @@ function RenderReport({ text }: { text: string }) {
       {lines.map((line, i) => {
         if (!line.trim()) return <div key={i} className="h-2" />;
 
-        // Bold section headers like **FINDINGS**
         if (/^\*\*[A-Z ]+\*\*:?$/.test(line.trim())) {
           return (
             <p key={i} className="font-bold text-slate-900 mt-4 mb-1 flex items-center gap-1.5">
@@ -91,18 +94,16 @@ function RenderReport({ text }: { text: string }) {
           );
         }
 
-        // Bullet points
-        if (line.trim().startsWith("- ") || line.trim().startsWith("• ")) {
+        if (line.trim().startsWith("- ") || line.trim().startsWith("• ") || line.trim().startsWith("* ")) {
           const content = line.trim().slice(2);
           return (
             <div key={i} className="flex gap-2 ml-4">
               <span className="text-[#003DA5] mt-1 flex-shrink-0">•</span>
-              <span className="text-slate-700" dangerouslySetInnerHTML={{ __html: content.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") }} />
+              <span className="text-slate-700">{parseBold(content)}</span>
             </div>
           );
         }
 
-        // Disclaimer warning line
         if (line.includes("⚠️") || line.toLowerCase().includes("prototype only")) {
           return (
             <div key={i} className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
@@ -112,9 +113,8 @@ function RenderReport({ text }: { text: string }) {
           );
         }
 
-        // Normal line with inline bold
         return (
-          <p key={i} className="text-slate-700" dangerouslySetInnerHTML={{ __html: line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") }} />
+          <p key={i} className="text-slate-700">{parseBold(line)}</p>
         );
       })}
     </div>
