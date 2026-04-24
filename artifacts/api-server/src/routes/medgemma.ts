@@ -111,28 +111,69 @@ router.get("/medgemma/proxy-image", async (req, res): Promise<void> => {
   res.send(imageBuffer);
 });
 
-router.post("/medgemma/analyze", async (req, res): Promise<void> => {
-  const { imageUrl, modality, clinicalContext, studyContext } = req.body;
+const ALLOWED_UPLOAD_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_UPLOAD_BASE64_CHARS = Math.ceil((10 * 1024 * 1024) * (4 / 3)); // ~10 MB decoded
 
-  const check = validateImageUrl(imageUrl);
-  if (!check.valid) {
-    res.status(400).json({ error: `imageUrl invalid: ${check.reason}` });
-    return;
+function validateUploadedImage(
+  base64: unknown,
+  mimeType: unknown,
+): { valid: true; base64: string; mimeType: string } | { valid: false; reason: string } {
+  if (typeof base64 !== "string" || base64.length === 0) {
+    return { valid: false, reason: "imageBase64 must be a non-empty string" };
   }
+  if (base64.length > MAX_UPLOAD_BASE64_CHARS) {
+    return { valid: false, reason: "uploaded image exceeds the 10 MB size limit" };
+  }
+  if (typeof mimeType !== "string" || !ALLOWED_UPLOAD_MIME_TYPES.has(mimeType)) {
+    return {
+      valid: false,
+      reason: `imageMimeType must be one of: ${[...ALLOWED_UPLOAD_MIME_TYPES].join(", ")}`,
+    };
+  }
+  if (!/^[A-Za-z0-9+/]+=*$/.test(base64)) {
+    return { valid: false, reason: "imageBase64 contains invalid base64 characters" };
+  }
+  return { valid: true, base64, mimeType };
+}
+
+router.post("/medgemma/analyze", async (req, res): Promise<void> => {
+  const { imageUrl, imageBase64, imageMimeType, modality, clinicalContext, studyContext } = req.body;
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("Access-Control-Allow-Origin", "*");
 
-  try {
+  let resolvedBase64: string;
+  let resolvedMimeType: string;
+
+  if (imageBase64) {
+    const uploadCheck = validateUploadedImage(imageBase64, imageMimeType);
+    if (!uploadCheck.valid) {
+      res.write(`data: ${JSON.stringify({ error: uploadCheck.reason })}\n\n`);
+      res.end();
+      return;
+    }
+    resolvedBase64 = uploadCheck.base64;
+    resolvedMimeType = uploadCheck.mimeType;
+  } else {
+    const check = validateImageUrl(imageUrl);
+    if (!check.valid) {
+      res.write(`data: ${JSON.stringify({ error: `imageUrl invalid: ${check.reason}` })}\n\n`);
+      res.end();
+      return;
+    }
     const imageResult = await fetchImage(check.url);
     if (!imageResult.ok) {
       res.write(`data: ${JSON.stringify({ error: "Failed to fetch image" })}\n\n`);
       res.end();
       return;
     }
+    resolvedBase64 = imageResult.base64;
+    resolvedMimeType = imageResult.mimeType;
+  }
 
+  try {
     const userPrompt = `Please analyze this ${modality || "medical"} image from the Roche Imaging Intelligence Platform.
 
 Study context: ${studyContext || "Roche IIP Research Dataset"}
@@ -149,8 +190,8 @@ Provide a structured analysis as per your instructions.`;
           parts: [
             {
               inlineData: {
-                mimeType: imageResult.mimeType as "image/jpeg" | "image/png" | "image/webp",
-                data: imageResult.base64,
+                mimeType: resolvedMimeType as "image/jpeg" | "image/png" | "image/webp",
+                data: resolvedBase64,
               },
             },
             { text: userPrompt },

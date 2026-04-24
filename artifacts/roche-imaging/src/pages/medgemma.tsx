@@ -1,5 +1,9 @@
-import { useState, useRef, useCallback } from "react";
-import { AlertTriangle, Sparkles, ChevronRight, Brain, Microscope, Activity, CheckCircle2, Loader2, RotateCcw, Info } from "lucide-react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import {
+  AlertTriangle, Sparkles, ChevronRight, Brain, Microscope, Activity,
+  CheckCircle2, Loader2, RotateCcw, Info, Upload, X, ImagePlus, FileWarning,
+} from "lucide-react";
+import { convertDicomToImage } from "../lib/dicomUtils";
 
 // ─── Proxy helper ────────────────────────────────────────────────────────────
 
@@ -72,6 +76,34 @@ const SAMPLES = [
   },
 ];
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface UploadedImage {
+  base64: string;
+  mimeType: string;
+  name: string;
+  previewUrl: string;
+  sizeKb: number;
+  dicomMetadata?: {
+    patientName?: string;
+    modality?: string;
+    studyDate?: string;
+    rows?: number;
+    cols?: number;
+  };
+}
+
+const ACCEPTED_TYPES: Record<string, string> = {
+  "image/jpeg": "JPEG",
+  "image/jpg": "JPEG",
+  "image/png": "PNG",
+  "image/webp": "WebP",
+};
+
+const DICOM_EXTENSIONS = new Set([".dcm", ".dicom", ".ima"]);
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 function parseBold(text: string) {
   return text.split(/\*\*(.+?)\*\*/g).map((part, i) =>
     i % 2 === 1 ? <strong key={i}>{part}</strong> : part
@@ -121,6 +153,130 @@ function RenderReport({ text }: { text: string }) {
   );
 }
 
+// ─── Upload Zone ──────────────────────────────────────────────────────────────
+
+function UploadZone({
+  onUpload,
+  onError,
+}: {
+  onUpload: (img: UploadedImage) => void;
+  onError: (msg: string) => void;
+}) {
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isConverting, setIsConverting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function processFile(file: File) {
+    const ext = "." + file.name.split(".").pop()!.toLowerCase();
+    const normalizedType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+    const isDicom = DICOM_EXTENSIONS.has(ext) || file.type === "application/dicom" || (!file.type && ext === ".dcm");
+
+    if (isDicom) {
+      if (file.size > MAX_FILE_BYTES) {
+        onError(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum size is 10 MB.`);
+        return;
+      }
+      setIsConverting(true);
+      try {
+        const result = await convertDicomToImage(file);
+        onUpload({
+          base64: result.base64,
+          mimeType: "image/png",
+          name: file.name,
+          previewUrl: result.previewUrl,
+          sizeKb: Math.round(file.size / 1024),
+          dicomMetadata: result.metadata,
+        });
+      } catch (err) {
+        onError(err instanceof Error ? err.message : "Failed to convert DICOM file.");
+      } finally {
+        setIsConverting(false);
+      }
+      return;
+    }
+
+    if (!ACCEPTED_TYPES[normalizedType]) {
+      onError(`Unsupported file type "${file.type || ext}". Please upload a JPEG, PNG, WebP, or DICOM (.dcm) image.`);
+      return;
+    }
+
+    if (file.size > MAX_FILE_BYTES) {
+      onError(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum size is 10 MB.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      const base64 = dataUrl.split(",")[1];
+      onUpload({
+        base64,
+        mimeType: normalizedType,
+        name: file.name,
+        previewUrl: dataUrl,
+        sizeKb: Math.round(file.size / 1024),
+      });
+    };
+    reader.onerror = () => {
+      onError(`Could not read "${file.name}". The file may be inaccessible or corrupted.`);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file);
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+    e.target.value = "";
+  }
+
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop}
+      onClick={() => !isConverting && fileInputRef.current?.click()}
+      className={`cursor-pointer rounded-xl border-2 border-dashed p-4 transition-all text-center select-none ${
+        isDragOver
+          ? "border-[#003DA5] bg-blue-50 scale-[1.01]"
+          : isConverting
+          ? "border-blue-300 bg-blue-50 cursor-wait"
+          : "border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40"
+      }`}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/jpg,image/png,image/webp,.dcm,.dicom,.ima"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      <div className="flex flex-col items-center gap-2 py-1">
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${isDragOver || isConverting ? "bg-[#003DA5]" : "bg-blue-50"}`}>
+          {isConverting
+            ? <Loader2 className="w-4 h-4 text-white animate-spin" />
+            : <ImagePlus className={`w-4 h-4 ${isDragOver ? "text-white" : "text-[#003DA5]"}`} />
+          }
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-slate-700">
+            {isConverting ? "Converting DICOM…" : isDragOver ? "Drop to upload" : "Upload your own image"}
+          </p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {isConverting ? "Decoding pixel data and rendering image" : "Drag & drop or click · JPEG, PNG, WebP, DICOM (uncompressed) · max 10 MB"}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function MedGemma() {
@@ -129,7 +285,18 @@ export default function MedGemma() {
   const [report, setReport] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "streaming" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
+  const [uploadError, setUploadError] = useState("");
   const abortRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (uploadedImage) {
+      setQuestion("Please analyze this medical image and describe all visible findings, structures, and any abnormalities.");
+      setReport("");
+      setStatus("idle");
+      setErrorMsg("");
+    }
+  }, [uploadedImage]);
 
   const handleSelectSample = (s: typeof SAMPLES[0]) => {
     setSelected(s);
@@ -137,6 +304,22 @@ export default function MedGemma() {
     setReport("");
     setStatus("idle");
     setErrorMsg("");
+    setUploadedImage(null);
+    setUploadError("");
+  };
+
+  const handleUpload = (img: UploadedImage) => {
+    setUploadError("");
+    setUploadedImage(img);
+  };
+
+  const handleClearUpload = () => {
+    setUploadedImage(null);
+    setUploadError("");
+    setReport("");
+    setStatus("idle");
+    setErrorMsg("");
+    setQuestion(selected.defaultQuestion);
   };
 
   const handleAnalyze = useCallback(async () => {
@@ -147,15 +330,30 @@ export default function MedGemma() {
 
     try {
       const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
+
+      const body: Record<string, string> = {
+        modality: uploadedImage
+          ? (uploadedImage.dicomMetadata?.modality || "Unknown")
+          : selected.modality,
+        clinicalContext: question,
+        studyContext: uploadedImage
+          ? (uploadedImage.dicomMetadata
+              ? `DICOM upload · Modality: ${uploadedImage.dicomMetadata.modality || "Unknown"} · Roche IIP Demo`
+              : "User-uploaded image · Roche IIP Demo")
+          : `${selected.study} · Subject: ${selected.subject} · ${selected.bodyRegion}`,
+      };
+
+      if (uploadedImage) {
+        body.imageBase64 = uploadedImage.base64;
+        body.imageMimeType = uploadedImage.mimeType;
+      } else {
+        body.imageUrl = selected.imageUrl;
+      }
+
       const response = await fetch(`${BASE}/api/medgemma/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageUrl: selected.imageUrl,
-          modality: selected.modality,
-          clinicalContext: question,
-          studyContext: `${selected.study} · Subject: ${selected.subject} · ${selected.bodyRegion}`,
-        }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
@@ -189,7 +387,7 @@ export default function MedGemma() {
       setErrorMsg(err instanceof Error ? err.message : "Unknown error");
       setStatus("error");
     }
-  }, [selected, question, status]);
+  }, [selected, question, status, uploadedImage]);
 
   const handleReset = () => {
     abortRef.current?.();
@@ -197,6 +395,17 @@ export default function MedGemma() {
     setStatus("idle");
     setErrorMsg("");
   };
+
+  const isDicomUpload = !!uploadedImage?.dicomMetadata;
+  const activeModality = uploadedImage
+    ? (uploadedImage.dicomMetadata?.modality || "UPLOAD")
+    : selected.modality;
+  const activeStudy = uploadedImage ? (isDicomUpload ? "DICOM" : "USER-IMG") : selected.study;
+  const activeLabel = uploadedImage ? uploadedImage.name : selected.label;
+  const activeSubject = uploadedImage ? (uploadedImage.dicomMetadata?.patientName || "—") : selected.subject;
+  const activeDate = uploadedImage
+    ? (uploadedImage.dicomMetadata?.studyDate || new Date().toISOString().split("T")[0])
+    : selected.acqDate;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -212,7 +421,7 @@ export default function MedGemma() {
                 <span className="text-xs font-bold uppercase tracking-widest text-blue-200">MedGemma · Google Health AI · Live Inference</span>
               </div>
               <h1 className="text-2xl font-bold tracking-tight">MedGemma Live Image Analysis</h1>
-              <p className="text-blue-200 text-sm mt-1 max-w-2xl">Real-time AI analysis of clinical imaging using Google's MedGemma model — the same multimodal foundation powering next-generation radiology AI. Select a sample image and watch the model generate structured findings.</p>
+              <p className="text-blue-200 text-sm mt-1 max-w-2xl">Real-time AI analysis of clinical imaging using Google's MedGemma model — the same multimodal foundation powering next-generation radiology AI. Select a sample image or upload your own, then watch the model generate structured findings.</p>
             </div>
             <div className="flex flex-col gap-2 items-end">
               <div className="flex items-center gap-2 px-3 py-1.5 bg-white/10 border border-white/20 rounded-lg">
@@ -234,7 +443,7 @@ export default function MedGemma() {
           <div className="flex flex-wrap gap-6 items-center">
             <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5"><Info className="w-3.5 h-3.5 text-[#003DA5]" />How this works</p>
             {[
-              { step: "1", label: "Select a sample image", detail: "4 real medical images from platform studies" },
+              { step: "1", label: "Pick a sample or upload", detail: "4 sample images or your own JPEG/PNG" },
               { step: "2", label: "Ask a clinical question", detail: "Or use the pre-filled suggestion" },
               { step: "3", label: "MedGemma analyzes live", detail: "Image sent to Google's Gemini Vision API" },
               { step: "4", label: "Structured report streams in", detail: "Findings · Impression · Caveats" },
@@ -252,58 +461,151 @@ export default function MedGemma() {
         </div>
 
         <div className="grid grid-cols-12 gap-6">
-          {/* Left: Sample picker */}
+          {/* Left: Upload + Sample picker */}
           <div className="col-span-12 lg:col-span-4 space-y-4">
-            <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide">Select Sample Image</h2>
-            <div className="space-y-2">
-              {SAMPLES.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => handleSelectSample(s)}
-                  className={`w-full text-left rounded-xl border p-3 transition-all ${selected.id === s.id ? "border-[#003DA5] bg-blue-50 shadow-sm" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"}`}
-                >
+
+            {/* Upload zone */}
+            <div>
+              <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" />
+                Upload Your Image
+              </h2>
+
+              {uploadedImage ? (
+                <div className="bg-white border border-emerald-200 rounded-xl p-3 shadow-sm">
                   <div className="flex gap-3 items-start">
                     <img
-                      src={proxyUrl(s.imageUrl)}
-                      alt={s.label}
+                      src={uploadedImage.previewUrl}
+                      alt={uploadedImage.name}
                       className="w-16 h-12 object-cover rounded-lg flex-shrink-0 bg-slate-100"
-                      onError={(e) => { (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48' viewBox='0 0 64 48'%3E%3Crect width='64' height='48' fill='%23f1f5f9'/%3E%3Ctext x='32' y='28' text-anchor='middle' fill='%2394a3b8' font-size='10'%3EMed%3C/text%3E%3C/svg%3E"; }}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className={`text-xs font-semibold truncate ${selected.id === s.id ? "text-[#003DA5]" : "text-slate-800"}`}>{s.label}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{s.modality} · {s.bodyRegion}</p>
-                      <div className="flex gap-1 mt-1 flex-wrap">
-                        <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 text-xs rounded font-mono">{s.study}</span>
-                        <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 text-xs rounded">FAIR {s.fairScore}</span>
+                      <p className="text-xs font-semibold text-emerald-700 truncate">{uploadedImage.name}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{ACCEPTED_TYPES[uploadedImage.mimeType]} · {uploadedImage.sizeKb} KB</p>
+                      <div className="flex gap-1 mt-1">
+                        <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-xs rounded font-semibold">Active</span>
                       </div>
                     </div>
+                    <button
+                      onClick={handleClearUpload}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors flex-shrink-0"
+                      title="Remove uploaded image"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                </button>
-              ))}
+                </div>
+              ) : (
+                <UploadZone onUpload={handleUpload} onError={(msg) => setUploadError(msg)} />
+              )}
+
+              {uploadError && (
+                <div className="mt-2 flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <FileWarning className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-red-800">Upload error</p>
+                    <p className="text-xs text-red-600 mt-0.5">{uploadError}</p>
+                    <button
+                      onClick={() => setUploadError("")}
+                      className="text-xs text-red-700 underline mt-1"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Selected image metadata */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2">
-              <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5"><Microscope className="w-3.5 h-3.5" />Image Metadata</p>
-              {[
-                ["Study", selected.study],
-                ["Subject", selected.subject],
-                ["Modality", selected.modality],
-                ["Body Region", selected.bodyRegion],
-                ["Acq. Date", selected.acqDate],
-                ["FAIR Score", `${selected.fairScore}/100`],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between items-center text-xs">
-                  <span className="text-slate-400 font-medium">{k}</span>
-                  <span className="text-slate-700 font-semibold font-mono">{v}</span>
-                </div>
-              ))}
-              <div className="pt-1 flex flex-wrap gap-1">
-                {selected.tags.map((t) => (
-                  <span key={t} className="px-1.5 py-0.5 bg-slate-50 border border-slate-200 text-slate-500 text-xs rounded">{t}</span>
+            {/* Sample picker */}
+            <div>
+              <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">
+                — or Select Sample Image
+              </h2>
+              <div className="space-y-2">
+                {SAMPLES.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => handleSelectSample(s)}
+                    className={`w-full text-left rounded-xl border p-3 transition-all ${
+                      !uploadedImage && selected.id === s.id
+                        ? "border-[#003DA5] bg-blue-50 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                    } ${uploadedImage ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex gap-3 items-start">
+                      <img
+                        src={proxyUrl(s.imageUrl)}
+                        alt={s.label}
+                        className="w-16 h-12 object-cover rounded-lg flex-shrink-0 bg-slate-100"
+                        onError={(e) => { (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48' viewBox='0 0 64 48'%3E%3Crect width='64' height='48' fill='%23f1f5f9'/%3E%3Ctext x='32' y='28' text-anchor='middle' fill='%2394a3b8' font-size='10'%3EMed%3C/text%3E%3C/svg%3E"; }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-xs font-semibold truncate ${!uploadedImage && selected.id === s.id ? "text-[#003DA5]" : "text-slate-800"}`}>{s.label}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{s.modality} · {s.bodyRegion}</p>
+                        <div className="flex gap-1 mt-1 flex-wrap">
+                          <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 text-xs rounded font-mono">{s.study}</span>
+                          <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 text-xs rounded">FAIR {s.fairScore}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
                 ))}
               </div>
             </div>
+
+            {/* Selected image metadata */}
+            {!uploadedImage && (
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2">
+                <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5"><Microscope className="w-3.5 h-3.5" />Image Metadata</p>
+                {[
+                  ["Study", selected.study],
+                  ["Subject", selected.subject],
+                  ["Modality", selected.modality],
+                  ["Body Region", selected.bodyRegion],
+                  ["Acq. Date", selected.acqDate],
+                  ["FAIR Score", `${selected.fairScore}/100`],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between items-center text-xs">
+                    <span className="text-slate-400 font-medium">{k}</span>
+                    <span className="text-slate-700 font-semibold font-mono">{v}</span>
+                  </div>
+                ))}
+                <div className="pt-1 flex flex-wrap gap-1">
+                  {selected.tags.map((t) => (
+                    <span key={t} className="px-1.5 py-0.5 bg-slate-50 border border-slate-200 text-slate-500 text-xs rounded">{t}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {uploadedImage && (
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2">
+                <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
+                  <Microscope className="w-3.5 h-3.5" />
+                  {isDicomUpload ? "DICOM Metadata" : "Upload Details"}
+                </p>
+                {[
+                  ["File name", uploadedImage.name],
+                  ["Format", isDicomUpload ? "DICOM → PNG" : (ACCEPTED_TYPES[uploadedImage.mimeType] ?? uploadedImage.mimeType)],
+                  ["Size", `${uploadedImage.sizeKb} KB`],
+                  ...(isDicomUpload && uploadedImage.dicomMetadata?.modality ? [["Modality", uploadedImage.dicomMetadata.modality]] : []),
+                  ...(isDicomUpload && uploadedImage.dicomMetadata?.studyDate ? [["Study Date", uploadedImage.dicomMetadata.studyDate]] : []),
+                  ...(isDicomUpload && uploadedImage.dicomMetadata?.rows && uploadedImage.dicomMetadata?.cols
+                    ? [["Dimensions", `${uploadedImage.dicomMetadata.cols}×${uploadedImage.dicomMetadata.rows}`]] : []),
+                  ...(!isDicomUpload ? [["Source", "User upload"], ["Date", activeDate]] : []),
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between items-center text-xs gap-2">
+                    <span className="text-slate-400 font-medium flex-shrink-0">{k}</span>
+                    <span className="text-slate-700 font-semibold font-mono truncate text-right">{v}</span>
+                  </div>
+                ))}
+                {isDicomUpload && (
+                  <div className="mt-1 px-2 py-1.5 bg-blue-50 border border-blue-100 rounded-lg">
+                    <p className="text-xs text-blue-700">DICOM converted to PNG for analysis</p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right: Image + Analysis */}
@@ -311,23 +613,29 @@ export default function MedGemma() {
             {/* Image viewer */}
             <div className="bg-black rounded-xl overflow-hidden shadow-lg relative">
               <div className="absolute top-2 left-2 z-10 flex gap-2">
-                <span className="px-2 py-1 bg-black/60 text-green-400 font-mono text-xs rounded">{selected.modality}</span>
-                <span className="px-2 py-1 bg-black/60 text-green-400 font-mono text-xs rounded">{selected.study}</span>
+                <span className="px-2 py-1 bg-black/60 text-green-400 font-mono text-xs rounded">{activeModality}</span>
+                <span className="px-2 py-1 bg-black/60 text-green-400 font-mono text-xs rounded">{activeStudy}</span>
+                {uploadedImage && (
+                  <span className="px-2 py-1 bg-emerald-900/70 text-emerald-300 font-mono text-xs rounded flex items-center gap-1">
+                    <Upload className="w-2.5 h-2.5" />
+                    {isDicomUpload ? "DICOM" : "Uploaded"}
+                  </span>
+                )}
               </div>
               <div className="absolute top-2 right-2 z-10">
                 <span className="px-2 py-1 bg-black/60 text-amber-400 font-mono text-xs rounded">PROTOTYPE</span>
               </div>
               <img
-                src={proxyUrl(selected.imageUrl)}
-                alt={selected.label}
+                src={uploadedImage ? uploadedImage.previewUrl : proxyUrl(selected.imageUrl)}
+                alt={activeLabel}
                 className="w-full max-h-72 object-contain mx-auto block"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='288' viewBox='0 0 400 288'%3E%3Crect width='400' height='288' fill='%23111'/%3E%3Ctext x='200' y='144' text-anchor='middle' fill='%2394a3b8' font-size='14'%3EMedical Image%3C/text%3E%3C/svg%3E";
                 }}
               />
               <div className="bg-black px-4 py-2 flex items-center justify-between">
-                <p className="text-green-400 font-mono text-xs">{selected.label} · {selected.subject}</p>
-                <p className="text-slate-500 font-mono text-xs">Roche IIP · {selected.acqDate}</p>
+                <p className="text-green-400 font-mono text-xs truncate max-w-[60%]">{activeLabel} · {activeSubject}</p>
+                <p className="text-slate-500 font-mono text-xs">Roche IIP · {activeDate}</p>
               </div>
             </div>
 
@@ -350,7 +658,7 @@ export default function MedGemma() {
                   className="flex-1 flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#003DA5] text-white font-semibold text-sm hover:bg-[#002d7a] transition-colors disabled:opacity-50 shadow-sm"
                 >
                   {status === "loading" ? (
-                    <><Loader2 className="w-4 h-4 animate-spin" />Fetching image…</>
+                    <><Loader2 className="w-4 h-4 animate-spin" />{uploadedImage ? "Sending image…" : "Fetching image…"}</>
                   ) : status === "streaming" ? (
                     <><Activity className="w-4 h-4 animate-pulse" />MedGemma is analyzing…</>
                   ) : (
@@ -378,7 +686,7 @@ export default function MedGemma() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-semibold">gemini-2.5-flash</span>
-                    <span className="text-xs text-slate-400">{selected.study} · {selected.modality}</span>
+                    <span className="text-xs text-slate-400">{activeStudy} · {activeModality}</span>
                   </div>
                 </div>
 
@@ -400,8 +708,10 @@ export default function MedGemma() {
                     <div className="flex items-center gap-3 text-slate-500 py-4">
                       <Loader2 className="w-5 h-5 animate-spin text-[#003DA5]" />
                       <div>
-                        <p className="text-sm font-medium">Fetching image and initializing MedGemma…</p>
-                        <p className="text-xs text-slate-400 mt-0.5">Sending to Gemini Vision API · {selected.label}</p>
+                        <p className="text-sm font-medium">
+                          {uploadedImage ? "Encoding image and initializing MedGemma…" : "Fetching image and initializing MedGemma…"}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-0.5">Sending to Gemini Vision API · {activeLabel}</p>
                       </div>
                     </div>
                   )}
@@ -447,7 +757,12 @@ export default function MedGemma() {
                   <Sparkles className="w-6 h-6 text-[#003DA5]" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700 mb-1">Ready for live AI analysis</p>
-                <p className="text-xs text-slate-400 max-w-xs mx-auto">Click "Analyze with MedGemma" to send the selected image to Google's MedGemma/Gemini Vision API and receive a structured radiology-style report in real time.</p>
+                <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                  {uploadedImage
+                    ? `"${uploadedImage.name}" is loaded. Click "Analyze with MedGemma" to send it to Google's Gemini Vision API.`
+                    : `Click "Analyze with MedGemma" to send the selected image to Google's Gemini Vision API and receive a structured radiology-style report in real time.`
+                  }
+                </p>
               </div>
             )}
           </div>
