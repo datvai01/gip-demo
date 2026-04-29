@@ -60,6 +60,7 @@ async function buildAll() {
       "@mikro-orm/*",
       "@grpc/*",
       "@swc/*",
+      "@temporalio/*",
       "@aws-sdk/*",
       "@azure/*",
       "@opentelemetry/*",

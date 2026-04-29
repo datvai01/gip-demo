@@ -164,3 +164,104 @@ export function useQualityChecksTypes() {
     staleTime: 30_000,
   });
 }
+
+// ── Temporal Workflows ──────────────────────────────────────────────────────
+export interface TemporalWorkflow {
+  workflowId: string;
+  runId: string;
+  workflowType: string;
+  status: string;
+  startTime: string | null;
+  closeTime: string | null;
+  durationMs: number | null;
+}
+export function useTemporalWorkflows(refetchInterval?: number) {
+  return useQuery<TemporalWorkflow[]>({
+    queryKey: ["temporal-workflows"],
+    queryFn: () => customFetch<TemporalWorkflow[]>("/api/observability/workflows"),
+    refetchInterval: refetchInterval ?? 5_000,
+    staleTime: 4_000,
+  });
+}
+
+// ── Annotation ──────────────────────────────────────────────────────────────
+export interface AnnotationBatch {
+  id: number;
+  studyId: string;
+  studyName: string;
+  ingestionBatchId: string;
+  modality: string;
+  seriesCount: number;
+  status: string;
+  pipelineStage: string | null;
+  annotatorEmail: string;
+  annotationClass: string;
+  completedAnnotations: number;
+  totalAnnotations: number;
+  startedAt: string;
+  completedAt: string | null;
+}
+export interface AnnotationJob {
+  id: number;
+  batchId: string;
+  stage: string;
+  status: string;
+  message: string;
+  timestamp: string;
+  durationSeconds: number | null;
+}
+export interface AvailableBatch {
+  id: number;
+  studyId: string;
+  studyName: string;
+  modality: string;
+  seriesCount: number;
+  sizeGb: number;
+  publishedAt: string | null;
+  site: string | null;
+}
+export function useAnnotationBatches(refetchInterval?: number) {
+  return useQuery<AnnotationBatch[]>({
+    queryKey: ["annotation-batches"],
+    queryFn: () => customFetch<AnnotationBatch[]>("/api/annotation/batches"),
+    refetchInterval: refetchInterval ?? 3_000,
+    staleTime: 2_000,
+  });
+}
+export function useAnnotationJobs(refetchInterval?: number) {
+  return useQuery<AnnotationJob[]>({
+    queryKey: ["annotation-jobs"],
+    queryFn: () => customFetch<AnnotationJob[]>("/api/annotation/jobs"),
+    refetchInterval: refetchInterval ?? 3_000,
+    staleTime: 2_000,
+  });
+}
+export function useAvailableBatches() {
+  return useQuery<AvailableBatch[]>({
+    queryKey: ["annotation-available-batches"],
+    queryFn: () => customFetch<AvailableBatch[]>("/api/annotation/available-batches"),
+    staleTime: 30_000,
+  });
+}
+
+// ── Study Lineage ───────────────────────────────────────────────────────────
+export interface LineageWorkflow {
+  workflowId: string;
+  runId: string;
+  workflowType: string;
+  status: string;
+  startTime: string | null;
+  closeTime: string | null;
+  durationMs: number | null;
+  studyId: string | null;
+  triggeredBy: string | null;
+}
+export function useStudyLineage(studyId: string | null) {
+  return useQuery<LineageWorkflow[]>({
+    queryKey: ["study-lineage", studyId],
+    queryFn: () => customFetch<LineageWorkflow[]>(`/api/observability/lineage/${studyId}`),
+    enabled: !!studyId,
+    refetchInterval: 10_000,
+    staleTime: 8_000,
+  });
+}

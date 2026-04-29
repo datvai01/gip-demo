@@ -19,6 +19,7 @@ import {
   BadgeCheck,
   LayoutGrid,
   ScanLine,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ const navigation = [
   { section: "Data Acquisition", items: [
     { name: "Study Onboarding", href: "/onboarding", icon: Files },
     { name: "Ingestion Hub", href: "/ingestion", icon: UploadCloud },
+    { name: "Annotation", href: "/annotation", icon: Tag },
     { name: "Streaming Monitor", href: "/streaming", icon: Radio },
   ]},
   { section: "Data Quality & FAIR", items: [

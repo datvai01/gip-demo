@@ -1,5 +1,6 @@
 import { useObservabilitySummary, useObservabilityTraces, useObservabilityServices } from "@workspace/api-client-react";
-import { Activity, CheckCircle, AlertTriangle, Clock, Zap, Server } from "lucide-react";
+import { useTemporalWorkflows, type TemporalWorkflow } from "@workspace/api-client-react";
+import { Activity, CheckCircle, AlertTriangle, Clock, Zap, Server, GitBranch, XCircle } from "lucide-react";
 
 const stepStatus: Record<string, { bar: string; text: string }> = {
   ok: { bar: "bg-emerald-500", text: "text-emerald-700" },
@@ -25,10 +26,25 @@ function relTime(iso: string) {
   return `${Math.floor(m / 60)}h ago`;
 }
 
+const wfStatusStyle: Record<string, { badge: string; icon: React.ReactNode }> = {
+  RUNNING:    { badge: "bg-blue-50 text-blue-700 border-blue-200",     icon: <Activity className="w-3 h-3 animate-pulse" /> },
+  COMPLETED:  { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: <CheckCircle className="w-3 h-3" /> },
+  FAILED:     { badge: "bg-red-50 text-red-700 border-red-200",        icon: <XCircle className="w-3 h-3" /> },
+  CANCELLED:  { badge: "bg-slate-50 text-slate-500 border-slate-200",  icon: <XCircle className="w-3 h-3" /> },
+  TERMINATED: { badge: "bg-red-50 text-red-600 border-red-200",        icon: <XCircle className="w-3 h-3" /> },
+  TIMED_OUT:  { badge: "bg-amber-50 text-amber-700 border-amber-200",  icon: <AlertTriangle className="w-3 h-3" /> },
+};
+
+function wfLabel(wf: TemporalWorkflow) {
+  const match = wf.workflowId.match(/ingestion-batch-(\d+)/);
+  return match ? `Ingestion Batch #${match[1]}` : wf.workflowId;
+}
+
 export default function Observability() {
   const { data: summary } = useObservabilitySummary();
   const { data: traces } = useObservabilityTraces();
   const { data: services } = useObservabilityServices();
+  const { data: workflows } = useTemporalWorkflows();
 
   const s = summary as Record<string, number> | undefined;
 
@@ -99,6 +115,65 @@ export default function Observability() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Temporal Workflow Executions */}
+        <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <GitBranch className="w-4 h-4 text-[#003DA5]" />
+              <h2 className="text-sm font-semibold text-slate-800">Temporal Workflow Executions</h2>
+              <span className="px-2 py-0.5 text-xs bg-blue-50 text-blue-600 border border-blue-200 rounded">Live</span>
+            </div>
+            {workflows && (
+              <span className="text-xs text-slate-400">{workflows.length} workflow{workflows.length !== 1 ? "s" : ""}</span>
+            )}
+          </div>
+          {!workflows || workflows.length === 0 ? (
+            <div className="px-6 py-8 text-center text-sm text-slate-400">
+              No workflow executions found — start an ingestion to see live Temporal workflows here.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-100">
+                  <tr>
+                    {["Workflow", "Type", "Status", "Started", "Duration"].map(h => (
+                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {workflows.map((wf: TemporalWorkflow) => {
+                    const style = wfStatusStyle[wf.status] ?? wfStatusStyle.COMPLETED;
+                    const durationLabel = wf.durationMs != null
+                      ? wf.durationMs < 60000
+                        ? `${(wf.durationMs / 1000).toFixed(1)}s`
+                        : `${(wf.durationMs / 60000).toFixed(1)}m`
+                      : "—";
+                    return (
+                      <tr key={wf.runId} className="hover:bg-slate-50/50">
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-slate-800 text-xs">{wfLabel(wf)}</p>
+                          <p className="text-xs text-slate-400 font-mono">{wf.runId.slice(0, 8)}…</p>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">{wf.workflowType}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-semibold ${style.badge}`}>
+                            {style.icon}{wf.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-500">
+                          {wf.startTime ? relTime(wf.startTime) : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs font-medium text-slate-700">{durationLabel}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Distributed Traces */}

@@ -22,6 +22,7 @@ import ControlTower from "@/pages/control-tower";
 import Agentic from "@/pages/agentic";
 import QualityChecks from "@/pages/quality-checks";
 import Dashboards from "@/pages/dashboards";
+import Annotation from "@/pages/annotation";
 import Viewer from "@/pages/viewer";
 import MedGemma from "@/pages/medgemma";
 
@@ -54,6 +55,7 @@ function Router() {
         <Route path="/dashboards" component={Dashboards} />
         <Route path="/governance" component={Governance} />
         <Route path="/observability" component={Observability} />
+        <Route path="/annotation" component={Annotation} />
         <Route path="/control-tower" component={ControlTower} />
         <Route path="/architecture" component={Architecture} />
         <Route path="/business-value" component={BusinessValue} />

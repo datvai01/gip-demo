@@ -1,6 +1,67 @@
 import { Router, type IRouter } from "express";
+import { getTemporalClient } from "../lib/temporal.js";
 
 const router: IRouter = Router();
+
+router.get("/observability/lineage/:studyId", async (req, res): Promise<void> => {
+  try {
+    const studyId = req.params.studyId;
+    const client = await getTemporalClient();
+    const workflows: unknown[] = [];
+    const iterator = client.workflow.list({
+      query: `StudyId = "${studyId}"`,
+    });
+    for await (const wf of iterator) {
+      workflows.push({
+        workflowId: wf.workflowId,
+        runId: wf.runId,
+        workflowType: wf.workflowType,
+        status: wf.status.name,
+        startTime: wf.startTime?.toISOString() ?? null,
+        closeTime: wf.closeTime?.toISOString() ?? null,
+        durationMs: wf.startTime && wf.closeTime
+          ? wf.closeTime.getTime() - wf.startTime.getTime()
+          : wf.startTime ? Date.now() - wf.startTime.getTime() : null,
+        studyId: (wf.searchAttributes?.StudyId as string[])?.[0] ?? null,
+        triggeredBy: (wf.searchAttributes?.TriggeredBy as string[])?.[0] ?? null,
+      });
+    }
+    // Sort chronologically oldest first
+    (workflows as { startTime: string | null }[]).sort((a, b) =>
+      (a.startTime ?? "").localeCompare(b.startTime ?? "")
+    );
+    res.json(workflows);
+  } catch {
+    res.json([]);
+  }
+});
+
+router.get("/observability/workflows", async (_req, res): Promise<void> => {
+  try {
+    const client = await getTemporalClient();
+    const workflows: unknown[] = [];
+    const iterator = client.workflow.list({ pageSize: 50 });
+    for await (const wf of iterator) {
+      workflows.push({
+        workflowId: wf.workflowId,
+        runId: wf.runId,
+        workflowType: wf.workflowType,
+        status: wf.status.name,
+        startTime: wf.startTime?.toISOString() ?? null,
+        closeTime: wf.closeTime?.toISOString() ?? null,
+        durationMs: wf.startTime && wf.closeTime
+          ? wf.closeTime.getTime() - wf.startTime.getTime()
+          : wf.startTime
+          ? Date.now() - wf.startTime.getTime()
+          : null,
+      });
+      if (workflows.length >= 50) break;
+    }
+    res.json(workflows);
+  } catch {
+    res.json([]);
+  }
+});
 
 router.get("/observability/traces", (_req, res): void => {
   const traces = [

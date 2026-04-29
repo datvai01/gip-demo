@@ -15,6 +15,7 @@ import controlTowerRouter from "./control-tower";
 import agenticRouter from "./agentic";
 import qualityChecksRouter from "./quality-checks";
 import medgemmaRouter from "./medgemma";
+import annotationRouter from "./annotation";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(controlTowerRouter);
 router.use(agenticRouter);
 router.use(qualityChecksRouter);
 router.use(medgemmaRouter);
+router.use(annotationRouter);
 
 export default router;
