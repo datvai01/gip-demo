@@ -1,5 +1,56 @@
 import { Router, type IRouter } from "express";
 import { ai } from "@workspace/integrations-gemini-ai";
+import { GoogleAuth } from "google-auth-library";
+
+const VERTEX_ENDPOINT_ID = process.env.VERTEX_ENDPOINT_ID;       // e.g. mg-endpoint-57dadab1-...
+const VERTEX_PROJECT     = process.env.GOOGLE_CLOUD_PROJECT;      // project ID (not number)
+const VERTEX_LOCATION    = process.env.GOOGLE_CLOUD_LOCATION ?? "us-central1";
+const USE_VERTEX         = !!(VERTEX_ENDPOINT_ID && VERTEX_PROJECT);
+
+const _auth = USE_VERTEX ? new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" }) : null;
+
+async function callVertexEndpoint(base64: string, mimeType: string, systemPrompt: string, userPrompt: string): Promise<string> {
+  const client = await _auth!.getClient();
+  const token  = await client.getAccessToken();
+
+  // One-click deployed MedGemma uses chatCompletions format via :predict
+  const dedicatedDomain = process.env.VERTEX_ENDPOINT_DOMAIN;
+  const url = `https://${dedicatedDomain}/v1/projects/${VERTEX_PROJECT}/locations/${VERTEX_LOCATION}/endpoints/${VERTEX_ENDPOINT_ID}:predict`;
+
+  const body = {
+    instances: [{
+      "@requestFormat": "chatCompletions",
+      messages: [
+        {
+          role: "system",
+          content: [{ type: "text", text: systemPrompt }],
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: userPrompt },
+            { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } },
+          ],
+        },
+      ],
+      max_tokens: 8192,
+    }],
+  };
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(JSON.stringify({ message: text, code: res.status, status: res.statusText }));
+  }
+
+  const json = await res.json() as { predictions?: { choices?: { message?: { content?: string } }[] } };
+  return json.predictions?.choices?.[0]?.message?.content ?? "";
+}
 
 const router: IRouter = Router();
 
@@ -182,32 +233,37 @@ ${clinicalContext ? `Clinical question: ${clinicalContext}` : ""}
 
 Provide a structured analysis as per your instructions.`;
 
-    const stream = await ai.models.generateContentStream({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              inlineData: {
-                mimeType: resolvedMimeType as "image/jpeg" | "image/png" | "image/webp",
-                data: resolvedBase64,
+    if (USE_VERTEX) {
+      const text = await callVertexEndpoint(resolvedBase64, resolvedMimeType, CLINICAL_SYSTEM_PROMPT, userPrompt);
+      if (text) res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+      return;
+    } else {
+      const stream = await ai.models.generateContentStream({
+        model: process.env.MEDGEMMA_MODEL ?? "gemini-2.5-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                inlineData: {
+                  mimeType: resolvedMimeType as "image/jpeg" | "image/png" | "image/webp",
+                  data: resolvedBase64,
+                },
               },
-            },
-            { text: userPrompt },
-          ],
+              { text: userPrompt },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction: CLINICAL_SYSTEM_PROMPT,
+          maxOutputTokens: 8192,
         },
-      ],
-      config: {
-        systemInstruction: CLINICAL_SYSTEM_PROMPT,
-        maxOutputTokens: 8192,
-      },
-    });
-
-    for await (const chunk of stream) {
-      const text = chunk.text;
-      if (text) {
-        res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+      });
+      for await (const chunk of stream) {
+        const text = chunk.text;
+        if (text) res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
       }
     }
 

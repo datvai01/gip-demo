@@ -1,6 +1,16 @@
 import { GoogleGenAI } from "@google/genai";
 
 function makeClient(): GoogleGenAI {
+  // Vertex AI — uses Application Default Credentials (gcloud auth application-default login)
+  if (process.env.GOOGLE_CLOUD_PROJECT) {
+    return new GoogleGenAI({
+      vertexai: true,
+      project: process.env.GOOGLE_CLOUD_PROJECT,
+      location: process.env.GOOGLE_CLOUD_LOCATION ?? "us-central1",
+    });
+  }
+
+  // Gemini API fallback
   if (!process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
     throw new Error(
       "AI_INTEGRATIONS_GEMINI_BASE_URL must be set. Did you forget to provision the Gemini AI integration?",
